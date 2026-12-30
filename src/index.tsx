@@ -82,6 +82,7 @@ export const app = new Hono<AppEnv>()
 			// 5 minutes in browser before hitting Cloudflare
 			// 1 day in Cloudflare before hitting Worker
 			c.header("Cache-Control", "public, max-age=300, s-maxage=86400");
+			c.header("Cache-Tag", "webring");
 		} else {
 			c.header("Cache-Control", "no-store");
 		}

@@ -4,3 +4,8 @@ compatibility_date = "2026-12-29"
 
 [build]
 command = "cargo install -q \"worker-build@^0.10\" && worker-build --release --panic-unwind"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "webring-dev"
+remote = false

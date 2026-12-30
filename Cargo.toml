@@ -8,8 +8,9 @@ version = "0.1.0"
 crate-type = ["cdylib"]
 
 [dependencies]
+maud = "0.28.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_urlencoded = "0.7.1"
 thiserror = "2.0.27"
-worker = { version = "0.10" }
+worker = { version = "0.10", features = ["d1"] }
 worker-macros = { version = "0.10" }

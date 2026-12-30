@@ -1,0 +1,7 @@
+{
+    "scripts": {
+        "db:migrate": "npx wrangler d1 migrations apply DB --env dev --local --force",
+        "db:seed": "npx wrangler d1 execute DB --env dev --local --file data/seed.sql",
+        "db:setup": "npm run db:migrate && npm run db:seed"
+    }
+}

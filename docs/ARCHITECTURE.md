@@ -4,7 +4,7 @@
 
 Instead of linking directly to your friend, your "Next" link points to something like:
 
-`https://ring.example.com/next/adam`
+`https://ring.example.com/adam/next`
 
 When someone clicks it:
 
@@ -19,24 +19,26 @@ When someone clicks it:
 
 The worker serves a simple API:
 
-| Route | Purpose |
-|---|---|
-| `/` | Ring homepage with members and joining instructions |
-| `/next/:slug` | Redirect to the member after `:slug` |
-| `/prev/:slug` | Redirect to the member before `:slug` |
+| Route         | Purpose                                             |
+| ------------- | --------------------------------------------------- |
+| `/`           | Ring homepage with members and joining instructions |
+| `/:slug`      | Redirect to the member identified by `:slug`        |
+| `/:slug/next` | Redirect to the member after `:slug`                |
+| `/:slug/prev` | Redirect to the member before `:slug`               |
 
 Each website has the following data:
 
-| Field | Purpose |
-|---|---|
-| `slug` | The website slug, used in the API as a lookup key |
-| `url` | The URL of the member's website that will be redirected to |
-| `name` | A friendly display name for the webring's homepage |
-| `description` | A short description, included on the homepage |
+| Field         | Purpose                                              |
+| ------------- | ---------------------------------------------------- |
+| `slug`        | Unique website slug, used in the API as a lookup key |
+| `url`         | The HTTP or HTTPS URL of the member's website        |
+| `sort`        | Sortable key; the ring follows ascending order       |
+| `name`        | A friendly display name for the webring's homepage   |
+| `description` | A short description, included on the homepage        |
 
 ### Where membership lives
 
-Members are rows in a D1 database.
+Members are rows in the D1 `members` table.
 
 There is no current admin interface to manage memberships. Use direct queries against D1 to update.
 

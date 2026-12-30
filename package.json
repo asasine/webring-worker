@@ -1,7 +1,37 @@
 {
-    "scripts": {
-        "db:migrate": "npx wrangler d1 migrations apply DB --env dev --local --force",
-        "db:seed": "npx wrangler d1 execute DB --env dev --local --file data/seed.sql",
-        "db:setup": "npm run db:migrate && npm run db:seed"
-    }
+	"name": "webring-worker-cf",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"db:migrate": "node scripts/local-d1.mjs migrate",
+		"db:seed": "node scripts/local-d1.mjs seed",
+		"db:setup": "npm run db:migrate && npm run db:seed",
+		"dev": "cf dev --mode dev",
+		"build": "cf build",
+		"deploy": "cf deploy",
+		"check": "cf workers types && vp check",
+		"format": "vp fmt",
+		"test": "vp test",
+		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
+	},
+	"dependencies": {
+		"hono": "^5.0.7"
+	},
+	"devDependencies": {
+		"@cloudflare/oxlint-config": "0.4.0",
+		"@cloudflare/vite-plugin": "^2.0.0",
+		"@cloudflare/vitest-plugin": "^1.8.3",
+		"cf": "^1.4.0",
+		"typescript": "^7.0.2",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+		"vite-plus": "1.12.0",
+		"vitest": "5.1.2"
+	},
+	"overrides": {
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+		"vitest": "5.1.2"
+	},
+	"engines": {
+		"node": "^22.19.0 || ^24.11.0 || >=26.0.0"
+	}
 }

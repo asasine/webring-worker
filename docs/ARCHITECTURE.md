@@ -17,7 +17,7 @@ When someone clicks it:
 
 ### What you'd build
 
-The worker serves a simple API:
+The Worker uses Hono to route requests in [`src/index.tsx`](../src/index.tsx). The API accepts `GET` on these paths:
 
 | Route         | Purpose                                             |
 | ------------- | --------------------------------------------------- |
@@ -51,4 +51,4 @@ There is no current admin interface to manage memberships. Use direct queries ag
 
 ### HTML
 
-The worker also provides a simple website that lists the webring members. The homepage and 404 page are rendered from compile-time Askama templates in [templates](../templates/).
+[`src/html.tsx`](../src/html.tsx) renders the homepage and member 404 using Hono JSX with a shared `Layout` component that returns a `hono/html` tagged template. Member text and link attributes are escaped. The pages need no client-side JavaScript.

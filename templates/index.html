@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Webring</title>
+  </head>
+  <body>
+    <h1>Webring</h1>
+    <p>To join, ask the webring maintainer to add your site.</p>
+    {% if links.is_empty() %}
+    <p>No members yet.</p>
+    {% else %}
+    <ul>
+      {% for (member, url) in links %}
+      <li><a href="{{ url }}">{{ member.name }}</a>: {{ member.description }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </body>
+</html>

@@ -1,14 +1,19 @@
 [package]
 authors = ["Adam Sasine <asasine@users.noreply.github.com>"]
-edition = "2021"
+description = "A webring backend, hosted on Cloudflare."
+edition = "2024"
+homepage = "https://github.com/asasine/webring-worker"
+license = "AGPL-3.0-or-later"
 name = "webring-worker"
+publish = false
+repository = "https://github.com/asasine/webring-worker.git"
 version = "0.1.0"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-maud = "0.28.0"
+askama = "0.16.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_urlencoded = "0.7.1"
 thiserror = "2.0.27"

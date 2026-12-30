@@ -46,4 +46,7 @@ There is no current admin interface to manage memberships. Use direct queries ag
 
 - **Use found (`302`)**, not permanent ones: the next destination can change when someone joins.
 - **Redirect only to registered destinations**, not arbitrary URLs supplied by visitors.
-- **Show an explicit error for unknown member IDs**, ideally with a link to the ring homepage.
+
+### HTML
+
+The worker also provides a simple website that lists the webring members. The homepage and 404 page are rendered from compile-time Askama templates in [templates](../templates/).

@@ -1,11 +1,11 @@
-use maud::{html, DOCTYPE};
+use askama::Template;
 use serde::Deserialize;
 use worker::*;
 
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     Router::new()
-        .get_async("/", |_, ctx| homepage(ctx))
+        .get_async("/", |_, ctx| index(ctx))
         .get_async("/:slug/next", |_, ctx| redirect_member(ctx, 1))
         .get_async("/:slug/prev", |_, ctx| redirect_member(ctx, -1))
         .get_async("/:slug", |_, ctx| redirect_member(ctx, 0))
@@ -42,52 +42,39 @@ async fn load_members(ctx: &RouteContext<()>) -> Result<Vec<Member>> {
         .results()
 }
 
-async fn homepage(ctx: RouteContext<()>) -> Result<Response> {
+async fn index(ctx: RouteContext<()>) -> Result<Response> {
     let members = load_members(&ctx).await?;
-    let page = html! {
-        (DOCTYPE)
-        html lang="en" {
-            head {
-                meta charset="utf-8";
-                title { "Webring" }
-            }
-            body {
-                h1 { "Webring" }
-                p { "To join, asm the webring maintainer to add your site. "}
-                @if members.is_empty() {
-                    p { "No members yet." }
-                } @else {
-                    ul {
-                        @for member in &members {
-                            @let url = member.website_url()?;
-                            li {
-                                a href=(url.as_str()) { (&member.name) }
-                                ": " (&member.description)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    };
+    let links = members
+        .iter()
+        .map(|member| member.website_url().map(|url| (member, url)))
+        .collect::<Result<_>>()?;
 
-    Response::from_html(String::from(page))
+    render_html(Index { links })
+}
+
+#[derive(Template)]
+#[template(path = "index.html")]
+struct Index<'a> {
+    links: Vec<(&'a Member, Url)>,
+}
+
+#[derive(Template)]
+#[template(path = "not_found.html")]
+struct NotFound;
+
+fn render_html(template: impl Template) -> Result<Response> {
+    let html = template
+        .render()
+        .map_err(|error| Error::RustError(format!("Failed to render template: {error}")))?;
+
+    Response::from_html(html)
 }
 
 #[derive(Debug)]
 struct MemberNotFound;
 impl MemberNotFound {
     fn into_response(self) -> Result<Response> {
-        let page = html! {
-            (DOCTYPE)
-            title { "Not a member" }
-            h1 { "Not a member" }
-            p {
-                a href="/" { "Back to the webring" }
-            }
-        };
-
-        Ok(Response::from_html(String::from(page))?.with_status(404))
+        Ok(render_html(NotFound)?.with_status(404))
     }
 }
 

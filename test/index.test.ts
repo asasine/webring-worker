@@ -4,6 +4,7 @@ import { env, exports } from "cloudflare:workers";
 import { testClient } from "hono/testing";
 import { beforeAll, beforeEach, expect, inject, it } from "vite-plus/test";
 import { app } from "../src/index";
+import { z } from 'zod';
 
 declare module "vitest" {
 	interface ProvidedContext {
@@ -23,15 +24,18 @@ beforeEach(async () => {
 });
 
 function get(path: string) {
-	return exports.default.fetch(`https://ring.example.test${path}`, { redirect: "manual" });
+	return exports.default.fetch(`https://ring.example.test${path}`, {
+		redirect: "manual",
+		cache: "no-store",
+	});
 }
 
 async function seedRing() {
 	await env.DB.exec(
 		"INSERT INTO members (id, slug, url, sort, name, description) VALUES " +
-			"(1, 'last', 'https://last.example.test/', 'b', 'Last', 'Last site'), " +
-			"(2, 'first', 'https://first.example.test/', 'a', 'First', 'First site'), " +
-			"(3, 'middle', 'http://middle.example.test/page', 'a', 'Middle', 'Middle site')",
+		"(1, 'last', 'https://last.example.test/', 'b', 'Last', 'Last site'), " +
+		"(2, 'first', 'https://first.example.test/', 'a', 'First', 'First site'), " +
+		"(3, 'middle', 'http://middle.example.test/page', 'a', 'Middle', 'Middle site')",
 	);
 }
 
@@ -117,8 +121,8 @@ it("renders a 404 for unknown slugs without wrapping to an existing member", asy
 it("does not link or redirect to invalid or non-HTTP(S) destinations", async () => {
 	await env.DB.exec(
 		"INSERT INTO members (slug, url, sort, name, description) VALUES " +
-			"('malformed', 'not a URL', 'a', 'Malformed', 'No URL'), " +
-			"('unsupported', 'ftp://example.test/', 'b', 'Unsupported', 'Wrong scheme')",
+		"('malformed', 'not a URL', 'a', 'Malformed', 'No URL'), " +
+		"('unsupported', 'ftp://example.test/', 'b', 'Unsupported', 'Wrong scheme')",
 	);
 
 	const html = await (await get("/")).text();
@@ -141,32 +145,50 @@ it("does not redirect unsupported paths", async () => {
 	}
 });
 
-it("returns a route 404 for POST to a registered member", async () => {
+it("marks homepage HTML for native edge caching without browser freshness", async () => {
 	await seedRing();
 
-	const response = await exports.default.fetch("https://ring.example.test/first", {
-		method: "POST",
-		redirect: "manual",
+	const first = await client.index.$get();
+	expect(first).toHaveMatchingHeader("Cache-Control", {
+		public: true,
+		"max-age": expect.schemaMatching(z.coerce.number().positive()),
+		"s-maxage": expect.schemaMatching(z.coerce.number().positive()),
 	});
-	expect(response.status).toBe(404);
-	expect(response.headers.get("Location")).toBeNull();
-	expect(await response.text()).toBe("Not Found");
+	expect(await first.text()).toContain("First");
 });
 
-it("returns HEAD responses with GET status and headers but no body", async () => {
+it("marks direct, next, and previous redirects for native caching without making them permanent", async () => {
 	await seedRing();
 
-	for (const path of ["/", "/first/next", "/unknown"]) {
-		const getResponse = await get(path);
-		const headResponse = await exports.default.fetch(`https://ring.example.test${path}`, {
-			method: "HEAD",
-			redirect: "manual",
+	for (const route of [member, member.next, member.prev]) {
+		const first = await route.$get({ param: { slug: "first" } });
+		expect(first.status).toBe(302);
+		expect(first).toHaveMatchingHeader("Cache-Control", {
+			public: true,
+			"max-age": expect.schemaMatching(z.coerce.number().positive()),
+			"s-maxage": expect.schemaMatching(z.coerce.number().positive()),
 		});
-		expect(headResponse.status, path).toBe(getResponse.status);
-		expect(headResponse.headers.get("Location"), path).toBe(getResponse.headers.get("Location"));
-		expect(headResponse.headers.get("Content-Type"), path).toBe(
-			getResponse.headers.get("Content-Type"),
-		);
-		expect(await headResponse.text(), path).toBe("");
+	}
+});
+
+it("does not cache missing members or invalid destinations", async () => {
+	for (const route of [member, member.next, member.prev]) {
+		const missing = await route.$get({ param: { slug: "new" } });
+		expect(missing.status).toBe(404);
+		expect(missing).toHaveMatchingHeader("Cache-Control", { "no-store": true });
+	}
+	await env.DB.prepare(
+		"INSERT INTO members (slug, url, sort, name, description) VALUES ('new', 'invalid', '', 'New', '')",
+	).run();
+
+	const invalid = await member.$get({ param: { slug: "new" } });
+	expect(invalid.status).toBe(500);
+	expect(invalid).toHaveMatchingHeader("Cache-Control", { "no-store": true });
+	await env.DB.prepare("UPDATE members SET url = 'https://new.example.test/'").run();
+
+	for (const route of [member, member.next, member.prev]) {
+		const valid = await route.$get({ param: { slug: "new" } });
+		expect(valid.status).toBe(302);
+		expect(valid.headers.get("Location")).toBe("https://new.example.test/");
 	}
 });

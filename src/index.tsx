@@ -4,10 +4,10 @@ import { Homepage, MemberNotFound } from "./components";
 
 type AppEnv = { Bindings: Cloudflare.Env };
 interface Member {
-	slug: string
-	url: string
-	name: string
-	description: string
+	slug: string;
+	url: string;
+	name: string;
+	description: string;
 }
 
 const MEMBER_URL = "SELECT url FROM members WHERE slug = ?1";
@@ -76,6 +76,16 @@ function memberRoute(query: string) {
 }
 
 export const app = new Hono<AppEnv>()
+	.use(async (c, next) => {
+		await next();
+		if (c.res.status === 200 || c.res.status === 302) {
+			// 5 minutes in browser before hitting Cloudflare
+			// 1 day in Cloudflare before hitting Worker
+			c.header("Cache-Control", "public, max-age=300, s-maxage=86400");
+		} else {
+			c.header("Cache-Control", "no-store");
+		}
+	})
 	.get("/", homepage)
 	.get("/:slug", memberRoute(MEMBER_URL))
 	.get("/:slug/next", memberRoute(NEXT_URL))

@@ -4,8 +4,9 @@ import * as entrypoint from "./src/index.tsx" with { type: "cf-worker" };
 export default defineConfig({
 	worker: {
 		name: "webring",
-		compatibilityDate: "2026-12-29",
+		compatibilityDate: "2026-12-30",
 		entrypoint,
+		cache: { enabled: true },
 		observability: {
 			logs: { enabled: true },
 			traces: { enabled: true, headSamplingRate: 0.05 },

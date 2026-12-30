@@ -44,6 +44,10 @@ The ring is ordered by `sort`, with `id` breaking ties. Next and previous redire
 
 There is no current admin interface to manage memberships. Use direct queries against D1 to update.
 
+### Caching
+
+The Worker enables native Workers Cache in `cloudflare.config.ts`. Responses caches successful homepage HTML and `302` redirects for hits without executing the Worker or querying D1. Responses use the [`Cache-Control`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control) header with a short browser `max-age`, so browsers may reuse temporarily rather than fetch every time, but a longer `s-maxage` allows Cloudflare to cache for longer befor hitting the Worker. Errors and missing members use `no-store`. There is no application-managed cache lookup or storage middleware.
+
 ### Important details
 
 - **Use found (`302`)**, not permanent ones: the next destination can change when someone joins.

@@ -1,0 +1,6 @@
+name = "webring-worker"
+main = "build/index.js"
+compatibility_date = "2026-12-29"
+
+[build]
+command = "cargo install -q \"worker-build@^0.10\" && worker-build --release --panic-unwind"

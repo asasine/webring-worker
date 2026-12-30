@@ -1,0 +1,15 @@
+[package]
+authors = ["Adam Sasine <asasine@users.noreply.github.com>"]
+edition = "2021"
+name = "webring-worker"
+version = "0.1.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_urlencoded = "0.7.1"
+thiserror = "2.0.27"
+worker = { version = "0.10" }
+worker-macros = { version = "0.10" }

@@ -40,6 +40,8 @@ Each website has the following data:
 
 Members are rows in the D1 `members` table.
 
+The ring is ordered by `sort`, with `id` breaking ties. Next and previous redirects use the index on `(sort, id)` to find a single destination, wrapping to the first or last member as needed.
+
 There is no current admin interface to manage memberships. Use direct queries against D1 to update.
 
 ### Important details

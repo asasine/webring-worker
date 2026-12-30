@@ -6,62 +6,86 @@ use worker::*;
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     Router::new()
         .get_async("/", |_, ctx| index(ctx))
-        .get_async("/:slug/next", |_, ctx| redirect_member(ctx, 1))
-        .get_async("/:slug/prev", |_, ctx| redirect_member(ctx, -1))
-        .get_async("/:slug", |_, ctx| redirect_member(ctx, 0))
+        .get_async("/:slug/next", |_, ctx| redirect_member(ctx, NEXT_URL))
+        .get_async("/:slug/prev", |_, ctx| redirect_member(ctx, PREV_URL))
+        .get_async("/:slug", |_, ctx| redirect_member(ctx, MEMBER_URL))
         .run(req, env)
         .await
 }
 
+/// Query for a member's URL based on a slug (arg `1`);
+const MEMBER_URL: &str = "SELECT url FROM members WHERE slug = ?1";
+
+/// Query for the next member's URL based on a current member's slug (arg `1`).
+// Seek within a tied sort key separately so SQLite can use both index columns.
+const NEXT_URL: &str = "
+    SELECT COALESCE(
+        (SELECT url FROM members
+         WHERE sort = origin.sort AND id > origin.id
+         ORDER BY id LIMIT 1),
+        (SELECT url FROM members
+         WHERE sort > origin.sort
+         ORDER BY sort, id LIMIT 1),
+        (SELECT url FROM members ORDER BY sort, id LIMIT 1)
+    ) AS url
+    FROM members AS origin
+    WHERE origin.slug = ?1";
+
+/// Query for the previous member's URL based on a current member's slug (arg `1`).
+const PREV_URL: &str = "
+    SELECT COALESCE(
+        (SELECT url FROM members
+         WHERE sort = origin.sort AND id < origin.id
+         ORDER BY id DESC LIMIT 1),
+        (SELECT url FROM members
+         WHERE sort < origin.sort
+         ORDER BY sort DESC, id DESC LIMIT 1),
+        (SELECT url FROM members ORDER BY sort DESC, id DESC LIMIT 1)
+    ) AS url
+    FROM members AS origin
+    WHERE origin.slug = ?1";
+
 #[derive(Deserialize)]
 struct Member {
-    slug: String,
     url: String,
     name: String,
     description: String,
 }
 
-impl Member {
-    fn website_url(&self) -> Result<Url> {
-        let url = Url::parse(&self.url)?;
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err(Error::RustError(format!(
-                "Member {} must use an HTTP or HTTPS URL",
-                self.slug
-            )));
-        }
-        Ok(url)
+fn website_url(url: &str) -> Result<Url> {
+    let url = Url::parse(url)?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(Error::RustError(
+            "Member must use an HTTP or HTTPS URL".into(),
+        ));
     }
+    Ok(url)
 }
 
-async fn load_members(ctx: &RouteContext<()>) -> Result<Vec<Member>> {
+async fn all_members(ctx: &RouteContext<()>) -> Result<Vec<Member>> {
     ctx.d1("DB")?
-        .prepare("SELECT slug, url, name, description FROM members ORDER BY sort, id")
+        .prepare("SELECT url, name, description FROM members ORDER BY sort, id")
         .all()
         .await?
         .results()
 }
 
 async fn index(ctx: RouteContext<()>) -> Result<Response> {
-    let members = load_members(&ctx).await?;
-    let links = members
-        .iter()
-        .map(|member| member.website_url().map(|url| (member, url)))
-        .collect::<Result<_>>()?;
-
-    render_html(Index { links })
+    let members = all_members(&ctx).await?;
+    render_html(Index { members: &members })
 }
 
 #[derive(Template)]
 #[template(path = "index.html")]
 struct Index<'a> {
-    links: Vec<(&'a Member, Url)>,
+    members: &'a [Member],
 }
 
 #[derive(Template)]
 #[template(path = "not_found.html")]
 struct NotFound;
 
+/// Renders a [`Template`] into an appropriate [`Response`].
 fn render_html(template: impl Template) -> Result<Response> {
     let html = template
         .render()
@@ -70,6 +94,7 @@ fn render_html(template: impl Template) -> Result<Response> {
     Response::from_html(html)
 }
 
+/// A member was not found.
 #[derive(Debug)]
 struct MemberNotFound;
 impl MemberNotFound {
@@ -78,26 +103,18 @@ impl MemberNotFound {
     }
 }
 
-fn find_member(members: &[Member], slug: &str) -> Result<usize, MemberNotFound> {
-    members
-        .iter()
-        .position(|m| m.slug == slug)
-        .ok_or(MemberNotFound)
-}
-
-async fn redirect_member(ctx: RouteContext<()>, offset: isize) -> Result<Response> {
+/// Get a redirect 302 response from a `slug` request route parameter.
+async fn redirect_member(ctx: RouteContext<()>, query: &str) -> Result<Response> {
     let slug = ctx.param("slug").expect("static route");
-    let members = load_members(&ctx).await?;
-    let index: isize = match find_member(&members, slug) {
-        Ok(index) => index.try_into().expect("too many members"),
-        Err(e) => return e.into_response(),
-    };
+    let url = ctx
+        .d1("DB")?
+        .prepare(query)
+        .bind(&[slug.as_str().into()])?
+        .first::<String>(Some("url"))
+        .await?;
 
-    let len = members.len().try_into().expect("too many members");
-    let destination: usize = (index + offset)
-        .rem_euclid(len)
-        .try_into()
-        .expect("rem_euclid is always nonnegative");
-
-    Response::redirect_with_status(members[destination].website_url()?, 302)
+    match url {
+        Some(url) => Response::redirect_with_status(website_url(&url)?, 302),
+        None => MemberNotFound.into_response(),
+    }
 }
